@@ -14,6 +14,8 @@ jobs:
     name: Publish to crates.io
     runs-on: ubuntu-latest
     environment: publish
+    permissions:
+      id-token: write # Required by `rust-lang/crates-io-auth-action` to obtain the crates.io token via OIDC.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
