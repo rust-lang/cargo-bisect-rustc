@@ -18,9 +18,10 @@ jobs:
     - name: Checkout repository
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: Install Rust
-      uses: dtolnay/rust-toolchain@master
-      with:
-        toolchain: ${{ matrix.rust }}
+      shell: bash
+      run: rustup install --default "${TOOLCHAIN}"
+      env:
+        TOOLCHAIN: ${{ matrix.rust }}
     - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
     - name: Build
       run: cargo test --no-run
@@ -39,9 +40,10 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt
+        run: rustup install ${TOOLCHAIN} -c ${COMPONENTS} --default
+        env:
+          TOOLCHAIN: stable
+          COMPONENTS: rustfmt
       - name: Run rustfmt check
         run: |
           cargo fmt --version
