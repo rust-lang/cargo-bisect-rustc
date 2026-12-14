@@ -1,4 +1,5 @@
 use std::fmt;
+use std::fmt::{Display, Formatter};
 use std::fs;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
@@ -26,21 +27,63 @@ const CI_SERVER: &str = "https://ci-artifacts.rust-lang.org";
 
 #[derive(thiserror::Error, Debug)]
 pub(crate) enum InstallError {
-    #[error("Could not find {spec}; url: {url}")]
-    NotFound { url: String, spec: ToolchainSpec },
-    #[error("Could not download toolchain: {0}")]
+    NotFound {
+        url: String,
+        spec: ToolchainSpec,
+        target: String,
+    },
     Download(#[source] DownloadError),
-    #[error("Could not create tempdir: {0}")]
     TempDir(#[source] io::Error),
-    #[error("Could not move tempdir into destination: {0}")]
     Move(#[source] io::Error),
-    #[error("Could not run subcommand {cmd}: {err}")]
     Subcommand {
         cmd: String,
         #[source]
         err: io::Error,
     },
 }
+
+impl Display for InstallError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            InstallError::NotFound { url, spec, target } => {
+                write!(f, "Could not find {spec}; url: {url}")?;
+                if !TARGETS_WITH_UNROLLED_BUILDS.contains(&target.as_str()) {
+                    match spec {
+                        ToolchainSpec::Ci {
+                            unrolled_build: true,
+                            ..
+                        } => {
+                            write!(
+                                f,
+                                "\nNote that artifacts for unrolled builds are generally only available for the following targets: {}",
+                                TARGETS_WITH_UNROLLED_BUILDS.join(", ")
+                            )?;
+                        }
+                        ToolchainSpec::Nightly { .. } | ToolchainSpec::Ci { .. } => {}
+                    }
+                }
+                Ok(())
+            }
+            InstallError::Download(error) => {
+                write!(f, "Could not download toolchain: {error}")
+            }
+            InstallError::TempDir(error) => {
+                write!(f, "Could not create tempdir: {error}")
+            }
+            InstallError::Move(error) => {
+                write!(f, "Could not move tempdir into destination: {error}")
+            }
+            InstallError::Subcommand { cmd, err } => {
+                write!(f, "Could not run subcommand {cmd}: {err}")
+            }
+        }
+    }
+}
+
+/// Targets for which there should be CI builds with dist artifacts even for PRs rolled up
+/// within a rollup.
+const TARGETS_WITH_UNROLLED_BUILDS: &[&str] =
+    &["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"];
 
 #[derive(Debug)]
 pub(crate) enum TestOutcome {
@@ -64,7 +107,11 @@ impl fmt::Display for Toolchain {
 impl Toolchain {
     pub(crate) fn rustup_name(&self) -> String {
         match self.spec {
-            ToolchainSpec::Ci { ref commit, alt } => {
+            ToolchainSpec::Ci {
+                ref commit,
+                alt,
+                unrolled_build: _,
+            } => {
                 let alt_s = if alt {
                     "-alt".to_string()
                 } else {
@@ -225,6 +272,7 @@ impl Toolchain {
                     InstallError::NotFound {
                         url,
                         spec: self.spec.clone(),
+                        target: self.host.clone(),
                     }
                 } else {
                     InstallError::Download(e)
@@ -418,14 +466,24 @@ pub fn parse_to_naive_date(s: &str) -> chrono::ParseResult<GitDate> {
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) enum ToolchainSpec {
-    Ci { commit: String, alt: bool },
-    Nightly { date: GitDate },
+    Ci {
+        commit: String,
+        alt: bool,
+        unrolled_build: bool,
+    },
+    Nightly {
+        date: GitDate,
+    },
 }
 
 impl fmt::Display for ToolchainSpec {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match *self {
-            ToolchainSpec::Ci { ref commit, alt } => {
+            ToolchainSpec::Ci {
+                ref commit,
+                alt,
+                unrolled_build: _,
+            } => {
                 let alt_s = if alt {
                     "-alt".to_string()
                 } else {

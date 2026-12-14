@@ -429,6 +429,7 @@ impl Config {
                     spec: ToolchainSpec::Ci {
                         commit: sha,
                         alt: self.args.alt,
+                        unrolled_build: false,
                     },
                     host: self.args.host.clone(),
                     std_targets: vec![self.args.host.clone(), self.target.clone()],
@@ -1084,6 +1085,7 @@ impl Config {
                     spec: ToolchainSpec::Ci {
                         commit: commit.sha,
                         alt: self.args.alt,
+                        unrolled_build: false,
                     },
                     host: self.args.host.clone(),
                     std_targets: vec![self.args.host.clone(), self.target.clone()],
@@ -1173,6 +1175,7 @@ impl Config {
                     spec: ToolchainSpec::Ci {
                         commit: commit.to_string(),
                         alt: self.args.alt,
+                        unrolled_build: true,
                     },
                     host: self.args.host.clone(),
                     std_targets: vec![self.args.host.clone(), self.target.clone()],
